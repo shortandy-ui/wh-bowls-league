@@ -212,6 +212,22 @@ const login = (auth) => postJson('auth', { action: 'login', auth });
 const changePassword = (auth, target, newPassword) => postJson('auth', { action: 'setPassword', auth, target, newPassword });
 const backupAction = (auth, body) => postJson('backup', { ...body, auth });
 
+// "Remember me on this device" for team leaders only. Kept in this browser's
+// storage; cleared on Sign out or when the team leader password is changed.
+const REMEMBER_KEY = 'whbl-team-leader-signin';
+function loadRememberedTeamAuth() {
+  try {
+    const a = JSON.parse(window.localStorage.getItem(REMEMBER_KEY) || 'null');
+    return a && a.role === 'team' && typeof a.password === 'string' ? a : null;
+  } catch (e) { return null; }
+}
+function saveRememberedTeamAuth(auth) {
+  try { window.localStorage.setItem(REMEMBER_KEY, JSON.stringify(auth)); } catch (e) { /* not available */ }
+}
+function forgetTeamAuth() {
+  try { window.localStorage.removeItem(REMEMBER_KEY); } catch (e) { /* not available */ }
+}
+
 /* ---------------- contacts from the league's Google Sheet ---------------- */
 
 // The committee and team leaders come straight from the "Contacts" tab of the
@@ -482,8 +498,9 @@ function PublicPage({ data }) {
 
 /* ---------------- Admin: password gate ---------------- */
 
-function PasswordGate({ onSuccess, role, title, helpText }) {
+function PasswordGate({ onSuccess, role, title, helpText, allowRemember }) {
   const [pw, setPw] = useState('');
+  const [remember, setRemember] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const submit = async () => {
@@ -492,7 +509,7 @@ function PasswordGate({ onSuccess, role, title, helpText }) {
     const auth = { role, password: pw };
     const r = await login(auth);
     setBusy(false);
-    if (r.ok) { setError(''); onSuccess(auth); }
+    if (r.ok) { setError(''); onSuccess(auth, allowRemember && remember); }
     else setError(r.status === 401 ? 'Incorrect password. Please try again.' : (r.error || 'Could not sign in — please try again.'));
   };
   return (
@@ -512,6 +529,12 @@ function PasswordGate({ onSuccess, role, title, helpText }) {
         placeholder="Enter password"
         autoFocus
       />
+      {allowRemember && (
+        <label className="flex items-start gap-2 text-sm mb-2 mt-1 cursor-pointer" style={{ color: PALETTE.ink }}>
+          <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} className="mt-0.5 w-4 h-4" />
+          <span>Remember me on this device<span className="block text-xs text-gray-500">Only tick this on your own phone or computer, not a shared one.</span></span>
+        </label>
+      )}
       {error && <p className="text-sm mb-2" style={{ color: PALETTE.maroon }}>{error}</p>}
       <button
         onClick={submit}
@@ -525,7 +548,7 @@ function PasswordGate({ onSuccess, role, title, helpText }) {
   );
 }
 
-function TeamLeaderPage({ data, resultsLocked, onUpdateFixture, sheet }) {
+function TeamLeaderPage({ data, resultsLocked, onUpdateFixture, sheet, onSignOut }) {
   const [view, setView] = useState('results');
   const contactCount = (sheet.contacts || []).length;
   const VIEWS = [
@@ -548,6 +571,13 @@ function TeamLeaderPage({ data, resultsLocked, onUpdateFixture, sheet }) {
             <v.icon size={14} /> {v.label}
           </button>
         ))}
+        <button
+          onClick={onSignOut}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold ml-auto"
+          style={{ color: PALETTE.green }}
+        >
+          <LogOut size={14} /> Sign out
+        </button>
       </div>
 
       {view === 'results' && (
@@ -1491,7 +1521,8 @@ export default function App() {
   const [data, setDataRaw] = useState(null);
   const [page, setPage] = useState('public');
   const [adminAuth, setAdminAuth] = useState(null);
-  const [teamAuth, setTeamAuth] = useState(null);
+  const [teamAuth, setTeamAuth] = useState(() => loadRememberedTeamAuth());
+  const signOutTeam = () => { forgetTeamAuth(); setTeamAuth(null); };
   const authed = !!adminAuth;
   const teamAuthed = !!teamAuth;
   const [loadError, setLoadError] = useState(false);
@@ -1542,7 +1573,7 @@ export default function App() {
           : r.status === 401 ? 'The password has changed — please sign in again. Your change was not saved.'
           : 'Could not save — check your connection. Your last change was not saved.'
         );
-        if (r.status === 401) { setAdminAuth(null); setTeamAuth(null); }
+        if (r.status === 401) { setAdminAuth(null); setTeamAuth(null); forgetTeamAuth(); }
         break;
       }
     } finally {
@@ -1574,6 +1605,16 @@ export default function App() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  // A remembered team leader sign-in is checked once on opening; if the password
+  // has since been changed, it is forgotten and the sign-in box shows again.
+  useEffect(() => {
+    const remembered = loadRememberedTeamAuth();
+    if (!remembered) return;
+    login(remembered).then(r => {
+      if (r.status === 401) { forgetTeamAuth(); setTeamAuth(null); }
+    });
+  }, []);
 
   useEffect(() => {
     const interval = setInterval(async () => {
@@ -1698,10 +1739,11 @@ export default function App() {
         {data && page === 'public' && <PublicPage data={data} />}
         {data && page === 'scores' && (
           teamAuthed
-            ? <TeamLeaderPage data={data} resultsLocked={data.resultsLocked} onUpdateFixture={updateFixture} sheet={sheetContacts} />
+            ? <TeamLeaderPage data={data} resultsLocked={data.resultsLocked} onUpdateFixture={updateFixture} sheet={sheetContacts} onSignOut={signOutTeam} />
             : <>
                 <PasswordGate
-                  onSuccess={setTeamAuth}
+                  onSuccess={(auth, remember) => { if (remember) saveRememberedTeamAuth(auth); else forgetTeamAuth(); setTeamAuth(auth); }}
+                  allowRemember
                   role="team"
                   title="Team leader sign-in"
                   helpText="Share this password with team leaders so they can enter their own rink scores and match dates. It doesn't allow access to team setup, locking or backups."
