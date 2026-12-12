@@ -3,7 +3,7 @@ import {
   Trophy, Lock, Unlock, Search, Download, RotateCcw, ShieldCheck,
   Settings2, Users, CalendarDays, ChevronDown, ChevronUp, Check,
   X, AlertTriangle, LogOut, ListChecks, ClipboardList, RefreshCw,
-  Upload, Plus, Trash2, BookUser
+  Upload, Plus, Trash2, BookUser, Printer
 } from 'lucide-react';
 
 // Passwords are checked by the server (stored scrambled there) — never written in this file.
@@ -1374,6 +1374,109 @@ function AdminSettings({ data, auth, onToggleLock, onBackup, onRestored, onReset
   );
 }
 
+/* ---------------- Admin: printable fixtures sheet ---------------- */
+
+function fmtPrintDate(d) {
+  if (!d) return 'Date tbc';
+  const dt = new Date(d + 'T00:00:00');
+  if (isNaN(dt)) return d;
+  return dt.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+function PrintFixtures({ divisions }) {
+  const active = divisions.filter(d => d.enabled && d.fixtures.length > 0);
+  const [title, setTitle] = useState(`Welwyn Hatfield Bowls League — Fixtures ${new Date().getFullYear() + (new Date().getMonth() >= 9 ? 1 : 0)}`);
+
+  if (active.length === 0) {
+    return <p className="text-sm text-gray-500">Generate fixtures for a division first, then they can be printed here.</p>;
+  }
+
+  const undated = active.reduce((n, d) => n + d.fixtures.filter(f => !f.date).length, 0);
+
+  return (
+    <div>
+      <style>{`
+        @page { size: A4 portrait; margin: 8mm; }
+        @media print {
+          body * { visibility: hidden !important; }
+          #print-sheet, #print-sheet * { visibility: visible !important; }
+          #print-sheet { position: absolute; left: 0; top: 0; width: 100% !important; }
+          #print-sheet .print-page { box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+          html, body { background: #fff !important; }
+        }
+      `}</style>
+
+      <div className="rounded-xl border p-4 mb-4" style={{ borderColor: PALETTE.creamDark, backgroundColor: '#fff' }}>
+        <p className="text-sm text-gray-600 mb-3">
+          One A4 sheet per division, with each team's home matches in date order. Check the heading, then press Print.
+          In the print box choose <strong>A4</strong>, <strong>Portrait</strong>, and turn off <strong>Headers and footers</strong>.
+        </p>
+        <label className="block text-xs text-gray-500 mb-1">Heading on the sheet</label>
+        <input
+          value={title}
+          onChange={e => setTitle(e.target.value)}
+          className="w-full sm:max-w-lg border rounded-md px-2 py-1.5 text-sm mb-3"
+          style={{ borderColor: PALETTE.creamDark }}
+        />
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-semibold"
+            style={{ backgroundColor: PALETTE.green, color: '#fff' }}
+          >
+            <Printer size={14} /> Print
+          </button>
+          {undated > 0 && (
+            <span className="text-xs" style={{ color: PALETTE.maroon }}>
+              {undated} match{undated === 1 ? '' : 'es'} still without a date (shown as "Date tbc").
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <div id="print-sheet" className="mx-auto" style={{ width: '194mm', color: '#000', fontFamily: "'Inter', Arial, sans-serif" }}>
+          {active.map((div, i) => (
+            <div
+              key={div.id}
+              className="bg-white shadow print-page"
+              style={{ padding: '6mm', marginBottom: '6mm', breakAfter: i < active.length - 1 ? 'page' : 'auto', pageBreakAfter: i < active.length - 1 ? 'always' : 'auto' }}
+            >
+              <div style={{ textAlign: 'center', fontWeight: 700, fontSize: '15pt' }}>{title}</div>
+              <div style={{ textAlign: 'center', fontWeight: 700, fontSize: '20pt', margin: '1mm 0 1mm' }}>{div.name}</div>
+              <div style={{ textAlign: 'center', fontSize: '9pt', color: '#444', marginBottom: '5mm', borderBottom: '2px solid #000', paddingBottom: '2mm' }}>
+                Home matches for each team · printed {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: '7mm', rowGap: '5mm' }}>
+                {div.teams.map(team => {
+                  const home = div.fixtures
+                    .filter(f => f.home === team)
+                    .sort((a, b) => (a.date ? 0 : 1) - (b.date ? 0 : 1) || (a.date || '').localeCompare(b.date || '') || a.round - b.round);
+                  return (
+                    <div key={team} style={{ breakInside: 'avoid' }}>
+                      <div style={{ fontWeight: 700, fontSize: '12.5pt', background: '#e8e8e8', padding: '0.8mm 2mm', marginBottom: '0.8mm' }}>{team}</div>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11pt', lineHeight: 1.3 }}>
+                        <tbody>
+                          {home.map(f => (
+                            <tr key={f.id} style={{ borderBottom: '0.5px solid #ccc' }}>
+                              <td style={{ width: '27mm', padding: '0.5mm 2mm', whiteSpace: 'nowrap' }}>{fmtPrintDate(f.date)}</td>
+                              <td style={{ padding: '0.5mm 1mm' }}>v {f.away}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ---------------- Admin shell ---------------- */
 
 function AdminPage({ data, setData, auth, setAuth, onExit, updateFixture, onRestored, sheetContacts }) {
@@ -1438,6 +1541,7 @@ function AdminPage({ data, setData, auth, setAuth, onExit, updateFixture, onRest
     { id: 'setup', label: 'Divisions & teams', icon: Users },
     { id: 'results', label: 'Enter results', icon: ClipboardList },
     { id: 'contacts', label: 'Contacts', icon: BookUser },
+    { id: 'print', label: 'Print fixtures', icon: Printer },
     { id: 'settings', label: 'Settings', icon: Settings2 },
   ];
 
@@ -1493,6 +1597,8 @@ function AdminPage({ data, setData, auth, setAuth, onExit, updateFixture, onRest
           <ContactsDirectory contacts={sheetContacts.contacts} error={sheetContacts.error} />
         </div>
       )}
+
+      {tab === 'print' && <PrintFixtures divisions={data.divisions} />}
 
       {tab === 'settings' && (
         <AdminSettings
