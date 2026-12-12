@@ -22,6 +22,19 @@ function resultsChanged(before, after) {
   return false;
 }
 
+// Did any match date change?
+function datesChanged(before, after) {
+  const map = new Map();
+  for (const d of before?.divisions || []) for (const f of d.fixtures || []) map.set(`${d.id}:${f.id}`, f);
+  for (const d of after?.divisions || []) {
+    for (const f of d.fixtures || []) {
+      const old = map.get(`${d.id}:${f.id}`);
+      if (!old || String(old.date ?? '') !== String(f.date ?? '')) return true;
+    }
+  }
+  return false;
+}
+
 // Team leaders may only change scores and dates: everything else must be exactly as it was.
 function onlyResultsChanged(before, after) {
   const strip = (doc) => ({
@@ -65,6 +78,10 @@ module.exports = async function (context, req) {
 
     if (role === 'team' && !onlyResultsChanged(before, next)) {
       return (context.res = json(403, { error: 'Team leaders can only enter scores and dates.' }));
+    }
+    // Match dates lock: team leaders can still enter scores but not change a date. The admin can.
+    if (role === 'team' && before.datesLocked && datesChanged(before, next)) {
+      return (context.res = json(423, { error: 'Match dates are locked — ask the League Secretary to change a date.' }));
     }
     // The lock applies to everyone: the admin unlocks first, then changes results.
     if (before.resultsLocked && next.resultsLocked && resultsChanged(before, next)) {

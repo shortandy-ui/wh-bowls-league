@@ -38,6 +38,7 @@ function defaultData() {
       defaultDivision(3, 'Division 3', 8),
     ],
     resultsLocked: false,
+    datesLocked: false,
     lastBackup: null,
     contacts: [],
   };
@@ -585,7 +586,7 @@ function TeamLeaderPage({ data, resultsLocked, onUpdateFixture, sheet, onSignOut
           <div className="rounded-lg p-3 mb-4 text-sm" style={{ backgroundColor: PALETTE.cream, color: PALETTE.ink }}>
             Choose your team below to see your home matches, then enter the date of each one and, once played, the shots scored on each rink. Changes save automatically.
           </div>
-          <ResultsEntry divisions={data.divisions} resultsLocked={resultsLocked} onUpdateFixture={onUpdateFixture} />
+          <ResultsEntry divisions={data.divisions} resultsLocked={resultsLocked} datesLocked={!!data.datesLocked} onUpdateFixture={onUpdateFixture} />
         </>
       )}
 
@@ -966,7 +967,7 @@ function DivisionSetup({ division, onChange, onGenerate }) {
 
 /* ---------------- Admin: results entry ---------------- */
 
-function ResultRow({ fixture, locked, onUpdate }) {
+function ResultRow({ fixture, locked, dateLocked, onUpdate }) {
   const res = matchResult(fixture);
   const field = (key, label) => (
     <input
@@ -999,7 +1000,8 @@ function ResultRow({ fixture, locked, onUpdate }) {
           <input
             type="date"
             value={fixture.date}
-            disabled={locked}
+            disabled={locked || dateLocked}
+            title={dateLocked && !locked ? 'Match dates are locked — ask the League Secretary to change a date' : undefined}
             onChange={e => onUpdate({ ...fixture, date: e.target.value })}
             className="border rounded-md px-2 py-1 text-sm disabled:bg-gray-100 disabled:text-gray-400"
             style={{ borderColor: PALETTE.creamDark }}
@@ -1020,7 +1022,7 @@ function ResultRow({ fixture, locked, onUpdate }) {
   );
 }
 
-function ResultsEntry({ divisions, resultsLocked, onUpdateFixture }) {
+function ResultsEntry({ divisions, resultsLocked, datesLocked, onUpdateFixture }) {
   const activeDivisions = divisions.filter(d => d.enabled && d.fixtures.length > 0);
   const [divId, setDivId] = useState(activeDivisions[0]?.id ?? null);
   const [team, setTeam] = useState('');
@@ -1098,6 +1100,11 @@ function ResultsEntry({ divisions, resultsLocked, onUpdateFixture }) {
           <Lock size={16} /> Results are locked. Unlock them from Settings to make changes.
         </div>
       )}
+      {datesLocked && !resultsLocked && (
+        <div className="flex items-center gap-2 rounded-md p-2.5 mb-3 text-sm" style={{ backgroundColor: PALETTE.cream, color: PALETTE.ink }}>
+          <Lock size={16} style={{ color: PALETTE.maroon }} /> Match dates are fixed. You can still enter scores — to change a date, contact the League Secretary.
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2 mb-3">
       <div className="flex gap-1.5">
@@ -1124,6 +1131,7 @@ function ResultsEntry({ divisions, resultsLocked, onUpdateFixture }) {
             key={f.id}
             fixture={f}
             locked={resultsLocked}
+            dateLocked={datesLocked}
             onUpdate={updated => onUpdateFixture(division.id, updated)}
           />
         ))}
@@ -1308,7 +1316,7 @@ function BackupsPanel({ data, auth, onBackup, onRestored, statusMsg }) {
   );
 }
 
-function AdminSettings({ data, auth, onToggleLock, onBackup, onRestored, onReset, statusMsg, onChangeTeamPassword, onChangeAdminPassword }) {
+function AdminSettings({ data, auth, onToggleLock, onToggleDatesLock, onBackup, onRestored, onReset, statusMsg, onChangeTeamPassword, onChangeAdminPassword }) {
   const [confirmStep, setConfirmStep] = useState(0);
 
   const startReset = () => setConfirmStep(1);
@@ -1330,6 +1338,23 @@ function AdminSettings({ data, auth, onToggleLock, onBackup, onRestored, onReset
           style={{ backgroundColor: data.resultsLocked ? PALETTE.gold : PALETTE.green, color: '#fff' }}
         >
           {data.resultsLocked ? 'Unlock results' : 'Lock results'}
+        </button>
+      </div>
+
+      <div className="rounded-xl border p-4" style={{ borderColor: PALETTE.creamDark, backgroundColor: '#fff' }}>
+        <h3 className="font-bold mb-2 flex items-center gap-2" style={{ color: PALETTE.green }}>
+          <CalendarDays size={16} /> Match dates lock {data.datesLocked && <Pill tone="maroon">Locked</Pill>}
+        </h3>
+        <p className="text-sm text-gray-600 mb-3">
+          Once every home team has entered its dates, lock them. Team leaders can then still enter scores but can't change any
+          date — only you can, here in Admin. You can unlock at any time.
+        </p>
+        <button
+          onClick={onToggleDatesLock}
+          className="rounded-md px-3 py-1.5 text-sm font-semibold"
+          style={{ backgroundColor: data.datesLocked ? PALETTE.gold : PALETTE.green, color: '#fff' }}
+        >
+          {data.datesLocked ? 'Unlock match dates' : 'Lock match dates'}
         </button>
       </div>
 
@@ -1510,6 +1535,7 @@ function AdminPage({ data, setData, auth, setAuth, onExit, updateFixture, onRest
   };
 
   const toggleLock = () => setData(d => ({ ...d, resultsLocked: !d.resultsLocked }));
+  const toggleDatesLock = () => setData(d => ({ ...d, datesLocked: !d.datesLocked }));
 
   const backupNow = async () => {
     const stamp = new Date().toISOString();
@@ -1532,6 +1558,7 @@ function AdminPage({ data, setData, auth, setAuth, onExit, updateFixture, onRest
     setData(d => ({
       ...d,
       resultsLocked: false,
+      datesLocked: false,
       divisions: d.divisions.map(div => ({ ...div, teams: defaultTeams(div.size), fixtures: [] })),
     }));
     flash('League reset for the new season');
@@ -1604,6 +1631,7 @@ function AdminPage({ data, setData, auth, setAuth, onExit, updateFixture, onRest
         <AdminSettings
           data={data}
           onToggleLock={toggleLock}
+          onToggleDatesLock={toggleDatesLock}
           onBackup={backupNow}
           onReset={resetForNewYear}
           statusMsg={statusMsg}
@@ -1674,7 +1702,7 @@ export default function App() {
         pending.current = [];
         setDataRaw(server.current.data);
         setSyncMsg(
-          r.status === 423 ? 'Results are locked — your change was not saved.'
+          r.status === 423 ? `${r.body.error || 'Results are locked.'} Your change was not saved.`
           : r.status === 403 ? 'Team leaders can only enter scores and dates — that change was not saved.'
           : r.status === 401 ? 'The password has changed — please sign in again. Your change was not saved.'
           : 'Could not save — check your connection. Your last change was not saved.'
