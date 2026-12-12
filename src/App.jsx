@@ -316,19 +316,19 @@ function StandingsTable({ division }) {
   const rows = computeStandings(division.teams, division.fixtures);
   return (
     <div className="overflow-x-auto rounded-lg border" style={{ borderColor: PALETTE.creamDark }}>
-      <table className="w-full text-sm min-w-[560px]">
+      <table className="w-full text-sm sm:min-w-[560px]">
         <thead>
           <tr style={{ backgroundColor: PALETTE.green, color: PALETTE.cream }}>
-            <th className="text-left font-semibold py-2 pl-3 pr-2 w-8">#</th>
-            <th className="text-left font-semibold py-2 px-2">Team</th>
-            <th className="text-center font-semibold py-2 px-2">P</th>
-            <th className="text-center font-semibold py-2 px-2">W</th>
-            <th className="text-center font-semibold py-2 px-2">D</th>
-            <th className="text-center font-semibold py-2 px-2">L</th>
-            <th className="text-center font-semibold py-2 px-2">Shots F</th>
-            <th className="text-center font-semibold py-2 px-2">Shots A</th>
-            <th className="text-center font-semibold py-2 px-2">Diff</th>
-            <th className="text-center font-semibold py-2 pr-3 pl-2">Pts</th>
+            <th className="text-left font-semibold py-2 pl-2 sm:pl-3 pr-1 sm:pr-2 w-6 sm:w-8">#</th>
+            <th className="text-left font-semibold py-2 px-1 sm:px-2">Team</th>
+            <th className="text-center font-semibold py-2 px-1 sm:px-2">P</th>
+            <th className="text-center font-semibold py-2 px-1 sm:px-2">W</th>
+            <th className="text-center font-semibold py-2 px-1 sm:px-2">D</th>
+            <th className="text-center font-semibold py-2 px-1 sm:px-2">L</th>
+            <th className="hidden sm:table-cell text-center font-semibold py-2 px-2">Shots F</th>
+            <th className="hidden sm:table-cell text-center font-semibold py-2 px-2">Shots A</th>
+            <th className="text-center font-semibold py-2 px-1 sm:px-2">Diff</th>
+            <th className="text-center font-semibold py-2 pr-2 sm:pr-3 pl-1 sm:pl-2">Pts</th>
           </tr>
         </thead>
         <tbody>
@@ -341,16 +341,16 @@ function StandingsTable({ division }) {
                 backgroundColor: i % 2 === 0 ? '#FFFFFF' : PALETTE.cream,
               }}
             >
-              <td className="py-2 pl-3 pr-2 font-medium" style={{ color: PALETTE.gold }}>{i + 1}</td>
-              <td className="py-2 px-2 font-semibold" style={{ color: PALETTE.ink }}>{r.team}</td>
-              <td className="py-2 px-2 text-center">{r.P}</td>
-              <td className="py-2 px-2 text-center">{r.W}</td>
-              <td className="py-2 px-2 text-center">{r.D}</td>
-              <td className="py-2 px-2 text-center">{r.L}</td>
-              <td className="py-2 px-2 text-center">{r.SF}</td>
-              <td className="py-2 px-2 text-center">{r.SA}</td>
-              <td className="py-2 px-2 text-center">{r.SF - r.SA > 0 ? `+${r.SF - r.SA}` : r.SF - r.SA}</td>
-              <td className="py-2 pr-3 pl-2 text-center font-bold" style={{ color: PALETTE.maroon }}>{r.Pts}</td>
+              <td className="py-2 pl-2 sm:pl-3 pr-1 sm:pr-2 font-medium" style={{ color: PALETTE.gold }}>{i + 1}</td>
+              <td className="py-2 px-1 sm:px-2 font-semibold leading-tight" style={{ color: PALETTE.ink }}>{r.team}</td>
+              <td className="py-2 px-1 sm:px-2 text-center">{r.P}</td>
+              <td className="py-2 px-1 sm:px-2 text-center">{r.W}</td>
+              <td className="py-2 px-1 sm:px-2 text-center">{r.D}</td>
+              <td className="py-2 px-1 sm:px-2 text-center">{r.L}</td>
+              <td className="hidden sm:table-cell py-2 px-2 text-center">{r.SF}</td>
+              <td className="hidden sm:table-cell py-2 px-2 text-center">{r.SA}</td>
+              <td className="py-2 px-1 sm:px-2 text-center">{r.SF - r.SA > 0 ? `+${r.SF - r.SA}` : r.SF - r.SA}</td>
+              <td className="py-2 pr-2 sm:pr-3 pl-1 sm:pl-2 text-center font-bold" style={{ color: PALETTE.maroon }}>{r.Pts}</td>
             </tr>
           ))}
           {rows.length === 0 && (
@@ -377,7 +377,34 @@ function FixturesList({ division, readOnly, editable }) {
         Fixtures &amp; results ({played}/{list.length} played)
       </button>
       {open && (
-        <div className="mt-2 overflow-x-auto rounded-lg border" style={{ borderColor: PALETTE.creamDark }}>
+        <div className="sm:hidden mt-2 rounded-lg border bg-white divide-y" style={{ borderColor: PALETTE.creamDark }}>
+          {list.map(f => {
+            const res = matchResult(f);
+            const score = (h, a) => (h !== '' && a !== '' ? `${h}-${a}` : '–');
+            return (
+              <div key={f.id} className="px-3 py-2.5 text-sm" style={{ borderColor: PALETTE.creamDark }}>
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-gray-500 mb-1">
+                  <span>{f.date ? new Date(f.date + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Date to be set'}</span>
+                  {res && (
+                    <Pill tone={res.outcome === 'D' ? 'green' : 'maroon'}>
+                      {res.outcome === 'H' ? `${f.home} won` : res.outcome === 'A' ? `${f.away} won` : 'Draw'}
+                    </Pill>
+                  )}
+                </div>
+                <div className="font-semibold" style={{ color: PALETTE.ink }}>
+                  {f.home} <span className="font-normal text-gray-400">v</span> {f.away}
+                </div>
+                <div className="text-xs text-gray-600 mt-0.5">
+                  Rink 1: {score(f.h1, f.a1)} · Rink 2: {score(f.h2, f.a2)}
+                  {res && <> · Total: {res.aggH}-{res.aggA}</>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {open && (
+        <div className="hidden sm:block mt-2 overflow-x-auto rounded-lg border" style={{ borderColor: PALETTE.creamDark }}>
           <table className="w-full text-xs min-w-[500px]">
             <thead>
               <tr style={{ backgroundColor: PALETTE.creamDark }}>
@@ -402,7 +429,7 @@ function FixturesList({ division, readOnly, editable }) {
                       {res && (
                         <span className="ml-2">
                           <Pill tone={res.outcome === 'D' ? 'green' : 'maroon'}>
-                            {res.outcome === 'H' ? `${f.home.split(' ').pop()} won` : res.outcome === 'A' ? `${f.away.split(' ').pop()} won` : 'Draw'}
+                            {res.outcome === 'H' ? `${f.home} won` : res.outcome === 'A' ? `${f.away} won` : 'Draw'}
                           </Pill>
                         </span>
                       )}
@@ -439,10 +466,10 @@ function PublicPage({ data }) {
         </div>
       )}
       {enabledDivisions.map(div => (
-        <div key={div.id} className="mb-10">
+        <div key={div.id} className="mb-8 sm:mb-10">
           <div className="flex items-center gap-2 mb-3">
             <div className="w-1.5 h-6 rounded-full" style={{ backgroundColor: PALETTE.maroon }} />
-            <h2 className="text-xl font-bold" style={{ color: PALETTE.green, fontFamily: "'Fraunces', serif" }}>{div.name}</h2>
+            <h2 className="text-lg sm:text-xl font-bold" style={{ color: PALETTE.green, fontFamily: "'Fraunces', serif" }}>{div.name}</h2>
             <Pill>{div.teams.length} teams</Pill>
           </div>
           <StandingsTable division={div} />
@@ -469,7 +496,7 @@ function PasswordGate({ onSuccess, role, title, helpText }) {
     else setError(r.status === 401 ? 'Incorrect password. Please try again.' : (r.error || 'Could not sign in — please try again.'));
   };
   return (
-    <div className="max-w-sm mx-auto mt-16 rounded-xl p-6 border" style={{ borderColor: PALETTE.creamDark, backgroundColor: '#fff' }}>
+    <div className="max-w-sm mx-auto mt-4 sm:mt-16 rounded-xl p-5 sm:p-6 border" style={{ borderColor: PALETTE.creamDark, backgroundColor: '#fff' }}>
       <div className="flex items-center gap-2 mb-4">
         <ShieldCheck size={22} style={{ color: PALETTE.green }} />
         <h2 className="font-bold text-lg" style={{ color: PALETTE.green }}>{title}</h2>
@@ -526,7 +553,7 @@ function TeamLeaderPage({ data, resultsLocked, onUpdateFixture, sheet }) {
       {view === 'results' && (
         <>
           <div className="rounded-lg p-3 mb-4 text-sm" style={{ backgroundColor: PALETTE.cream, color: PALETTE.ink }}>
-            Find your match below, then enter the shots scored on each rink and the date it was played. Changes save automatically.
+            Choose your team below to see your home matches, then enter the date of each one and, once played, the shots scored on each rink. Changes save automatically.
           </div>
           <ResultsEntry divisions={data.divisions} resultsLocked={resultsLocked} onUpdateFixture={onUpdateFixture} />
         </>
@@ -572,12 +599,34 @@ function ContactsDirectory({ contacts, title, error }) {
           value={query}
           onChange={e => setQuery(e.target.value)}
           placeholder="Search by name, club or role…"
-          className="flex-1 text-sm focus:outline-none"
+          className="flex-1 min-w-0 text-sm focus:outline-none"
         />
         {query && <button onClick={() => setQuery('')}><X size={14} className="text-gray-400" /></button>}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border" style={{ borderColor: PALETTE.creamDark }}>
+      <div className="sm:hidden rounded-lg border bg-white divide-y" style={{ borderColor: PALETTE.creamDark }}>
+        {list.map(c => (
+          <div key={c.id} className="px-3 py-2.5 text-sm" style={{ borderColor: PALETTE.creamDark }}>
+            <div className="font-semibold" style={{ color: PALETTE.ink }}>{c.name}</div>
+            {(c.club || c.role) && <div className="text-xs" style={{ color: PALETTE.green }}>{c.club || c.role}</div>}
+            <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1.5">
+              {c.phone && (
+                <a href={`tel:${c.phone.replace(/[^\d+]/g, '')}`} className="font-semibold underline" style={{ color: PALETTE.maroon }}>
+                  {c.phone}
+                </a>
+              )}
+              {c.email && (
+                <a href={`mailto:${c.email}`} className="underline break-all" style={{ color: PALETTE.green }}>
+                  {c.email}
+                </a>
+              )}
+            </div>
+          </div>
+        ))}
+        {list.length === 0 && <p className="text-center py-6 text-sm text-gray-500">No contacts match your search.</p>}
+      </div>
+
+      <div className="hidden sm:block overflow-x-auto rounded-lg border" style={{ borderColor: PALETTE.creamDark }}>
         <table className="w-full text-sm min-w-[620px]">
           <thead>
             <tr style={{ backgroundColor: PALETTE.green, color: PALETTE.cream }}>
@@ -892,11 +941,13 @@ function ResultRow({ fixture, locked, onUpdate }) {
   const field = (key, label) => (
     <input
       type="number"
+      inputMode="numeric"
+      pattern="[0-9]*"
       value={fixture[key]}
       disabled={locked}
       onChange={e => onUpdate({ ...fixture, [key]: e.target.value === '' ? '' : e.target.value })}
       placeholder={label}
-      className="w-14 border rounded-md px-1.5 py-1 text-sm text-center disabled:bg-gray-100 disabled:text-gray-400"
+      className="w-14 border rounded-md px-1.5 py-1.5 sm:py-1 text-sm text-center disabled:bg-gray-100 disabled:text-gray-400"
       style={{ borderColor: PALETTE.creamDark }}
     />
   );
@@ -942,7 +993,7 @@ function ResultRow({ fixture, locked, onUpdate }) {
 function ResultsEntry({ divisions, resultsLocked, onUpdateFixture }) {
   const activeDivisions = divisions.filter(d => d.enabled && d.fixtures.length > 0);
   const [divId, setDivId] = useState(activeDivisions[0]?.id ?? null);
-  const [query, setQuery] = useState('');
+  const [team, setTeam] = useState('');
   const [filter, setFilter] = useState('all');
 
   useEffect(() => {
@@ -955,20 +1006,52 @@ function ResultsEntry({ divisions, resultsLocked, onUpdateFixture }) {
   }
 
   const division = activeDivisions.find(d => d.id === divId) || activeDivisions[0];
-  const q = query.trim().toLowerCase();
-  let list = division.fixtures.filter(f => {
-    if (!q) return true;
-    return f.home.toLowerCase().includes(q);
-  });
+  // If the chosen team has been renamed or moved, fall back to showing everything.
+  const teamValid = team && division.teams.includes(team);
+  let list = teamValid ? division.fixtures.filter(f => f.home === team) : division.fixtures;
   if (filter === 'unplayed') list = list.filter(f => !isPlayed(f));
+
+  const chooseTeam = (value) => {
+    if (!value) { setTeam(''); return; }
+    const [id, ...rest] = value.split('::');
+    setDivId(Number(id));
+    setTeam(rest.join('::'));
+  };
 
   return (
     <div>
+      <div className="rounded-xl border p-3 mb-4" style={{ borderColor: PALETTE.creamDark, backgroundColor: '#fff' }}>
+        <label htmlFor="choose-team" className="block text-sm font-semibold mb-1.5" style={{ color: PALETTE.green }}>
+          Choose your team
+        </label>
+        <select
+          id="choose-team"
+          value={teamValid ? `${division.id}::${team}` : ''}
+          onChange={e => chooseTeam(e.target.value)}
+          className="w-full sm:max-w-md border rounded-md px-3 py-2 text-sm bg-white"
+          style={{ borderColor: PALETTE.creamDark }}
+        >
+          <option value="">— All teams —</option>
+          {activeDivisions.map(d => (
+            <optgroup key={d.id} label={d.name}>
+              {[...d.teams].sort((a, b) => a.localeCompare(b)).map(t => (
+                <option key={t} value={`${d.id}::${t}`}>{t}</option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+        {teamValid && (
+          <p className="text-xs text-gray-600 mt-1.5">
+            Showing <strong>{team}</strong>'s {division.fixtures.filter(f => f.home === team).length} home matches in {division.name}.
+          </p>
+        )}
+      </div>
+
       <div className="flex flex-wrap gap-2 mb-4">
         {activeDivisions.map(d => (
           <button
             key={d.id}
-            onClick={() => setDivId(d.id)}
+            onClick={() => { setDivId(d.id); if (d.id !== division.id) setTeam(''); }}
             className="px-3 py-1.5 rounded-full text-sm font-semibold"
             style={{
               backgroundColor: d.id === division.id ? PALETTE.green : PALETTE.cream,
@@ -987,17 +1070,7 @@ function ResultsEntry({ divisions, resultsLocked, onUpdateFixture }) {
       )}
 
       <div className="flex flex-wrap items-center gap-2 mb-3">
-        <div className="flex items-center gap-1.5 border rounded-md px-2.5 py-1.5 flex-1 min-w-[220px]" style={{ borderColor: PALETTE.creamDark }}>
-          <Search size={15} className="text-gray-400" />
-          <input
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder="Search by home team…"
-            className="flex-1 text-sm focus:outline-none"
-          />
-          {query && <button onClick={() => setQuery('')}><X size={14} className="text-gray-400" /></button>}
-        </div>
-        <div className="flex gap-1.5">
+      <div className="flex gap-1.5">
           {['all', 'unplayed'].map(f => (
             <button
               key={f}
@@ -1547,25 +1620,28 @@ export default function App() {
         @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,900&family=Inter:wght@400;500;600;700&display=swap');
         input[type=number]::-webkit-inner-spin-button,
         input[type=number]::-webkit-outer-spin-button { opacity: 1; }
+        @media (max-width: 639px) {
+          input, select, textarea { font-size: 16px !important; }
+        }
       `}</style>
 
       <header style={{ backgroundColor: PALETTE.green }}>
-        <div className="max-w-5xl mx-auto px-4 py-5 flex items-center justify-between">
+        <div className="max-w-5xl mx-auto px-4 py-4 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Logo />
+            <Logo size={34} />
             <div>
               <h1
-                className="text-xl sm:text-2xl font-bold leading-tight"
+                className="text-lg sm:text-2xl font-bold leading-tight"
                 style={{ color: PALETTE.cream, fontFamily: "'Fraunces', serif" }}
               >
                 Welwyn Hatfield Bowls League
               </h1>
             </div>
           </div>
-          <nav className="flex gap-2">
+          <nav className="grid grid-cols-3 sm:flex gap-2">
             <button
               onClick={() => setPage('public')}
-              className="px-3 py-1.5 rounded-full text-sm font-semibold"
+              className="px-2 sm:px-3 py-2 sm:py-1.5 rounded-full text-sm font-semibold whitespace-nowrap"
               style={{
                 backgroundColor: page === 'public' ? PALETTE.cream : 'transparent',
                 color: page === 'public' ? PALETTE.green : PALETTE.cream,
@@ -1576,7 +1652,7 @@ export default function App() {
             </button>
             <button
               onClick={() => setPage('scores')}
-              className="px-3 py-1.5 rounded-full text-sm font-semibold"
+              className="px-2 sm:px-3 py-2 sm:py-1.5 rounded-full text-sm font-semibold whitespace-nowrap"
               style={{
                 backgroundColor: page === 'scores' ? PALETTE.cream : 'transparent',
                 color: page === 'scores' ? PALETTE.green : PALETTE.cream,
@@ -1587,7 +1663,7 @@ export default function App() {
             </button>
             <button
               onClick={() => setPage('admin')}
-              className="px-3 py-1.5 rounded-full text-sm font-semibold"
+              className="px-2 sm:px-3 py-2 sm:py-1.5 rounded-full text-sm font-semibold whitespace-nowrap"
               style={{
                 backgroundColor: page === 'admin' ? PALETTE.cream : 'transparent',
                 color: page === 'admin' ? PALETTE.green : PALETTE.cream,
@@ -1601,7 +1677,7 @@ export default function App() {
       </header>
       <RinkDivider />
 
-      <main className="max-w-5xl mx-auto px-4 pb-16">
+      <main className="max-w-5xl mx-auto px-3 sm:px-4 pb-16">
         {syncMsg && (
           <div className="rounded-md p-3 mb-4 text-sm flex items-center justify-between gap-2" style={{ backgroundColor: '#FBEFE9', color: PALETTE.maroon }}>
             <span><AlertTriangle size={14} className="inline mr-1 -mt-0.5" /> {syncMsg}</span>
