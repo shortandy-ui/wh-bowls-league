@@ -1813,10 +1813,10 @@ export default function App() {
               </h1>
             </div>
           </div>
-          <nav className="grid grid-cols-3 sm:flex gap-2">
+          <nav className="grid grid-cols-3 sm:flex gap-1.5 sm:gap-2">
             <button
               onClick={() => setPage('public')}
-              className="px-2 sm:px-3 py-2 sm:py-1.5 rounded-full text-sm font-semibold whitespace-nowrap"
+              className="inline-flex items-center justify-center text-center min-h-[40px] sm:min-h-0 px-1.5 sm:px-3 py-1.5 rounded-2xl sm:rounded-full text-[13px] sm:text-sm font-semibold leading-tight sm:whitespace-nowrap"
               style={{
                 backgroundColor: page === 'public' ? PALETTE.cream : 'transparent',
                 color: page === 'public' ? PALETTE.green : PALETTE.cream,
@@ -1827,7 +1827,7 @@ export default function App() {
             </button>
             <button
               onClick={() => setPage('scores')}
-              className="px-2 sm:px-3 py-2 sm:py-1.5 rounded-full text-sm font-semibold whitespace-nowrap"
+              className="inline-flex items-center justify-center text-center min-h-[40px] sm:min-h-0 px-1.5 sm:px-3 py-1.5 rounded-2xl sm:rounded-full text-[13px] sm:text-sm font-semibold leading-tight sm:whitespace-nowrap"
               style={{
                 backgroundColor: page === 'scores' ? PALETTE.cream : 'transparent',
                 color: page === 'scores' ? PALETTE.green : PALETTE.cream,
@@ -1838,7 +1838,7 @@ export default function App() {
             </button>
             <button
               onClick={() => setPage('admin')}
-              className="px-2 sm:px-3 py-2 sm:py-1.5 rounded-full text-sm font-semibold whitespace-nowrap"
+              className="inline-flex items-center justify-center text-center min-h-[40px] sm:min-h-0 px-1.5 sm:px-3 py-1.5 rounded-2xl sm:rounded-full text-[13px] sm:text-sm font-semibold leading-tight sm:whitespace-nowrap"
               style={{
                 backgroundColor: page === 'admin' ? PALETTE.cream : 'transparent',
                 color: page === 'admin' ? PALETTE.green : PALETTE.cream,
