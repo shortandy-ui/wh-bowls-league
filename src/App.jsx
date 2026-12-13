@@ -490,6 +490,9 @@ function PublicPage({ data }) {
             <Pill>{div.teams.length} teams</Pill>
           </div>
           <StandingsTable division={div} />
+          {(div.withdrawn || []).length > 0 && (
+            <p className="text-xs text-gray-600 mt-1.5">Withdrawn: {div.withdrawn.join(', ')} — their matches have been removed.</p>
+          )}
           <FixturesList division={div} />
         </div>
       ))}
@@ -876,8 +879,9 @@ function ContactsAdmin({ contacts, onChange }) {
 
 /* ---------------- Admin: division setup ---------------- */
 
-function DivisionSetup({ division, onChange, onGenerate }) {
+function DivisionSetup({ division, onChange, onGenerate, onWithdraw }) {
   const isMain = division.id === 1;
+  const [withdrawIdx, setWithdrawIdx] = useState(null);
 
   const setSize = (size) => {
     const newTeams = defaultTeams(size).map((t, i) => division.teams[i] || t);
@@ -928,7 +932,7 @@ function DivisionSetup({ division, onChange, onGenerate }) {
             className="border rounded-md px-2 py-1 text-sm"
             style={{ borderColor: PALETTE.creamDark }}
           >
-            {SIZES.map(s => <option key={s} value={s}>{s}</option>)}
+            {(SIZES.includes(division.size) ? SIZES : [division.size, ...SIZES]).map(s => <option key={s} value={s}>{s}</option>)}
           </select>
         </div>
       </div>
@@ -937,15 +941,55 @@ function DivisionSetup({ division, onChange, onGenerate }) {
         <>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
             {division.teams.map((t, idx) => (
-              <input
-                key={idx}
-                value={t}
-                onChange={e => renameTeam(idx, e.target.value)}
-                className="border rounded-md px-2 py-1.5 text-sm"
-                style={{ borderColor: PALETTE.creamDark }}
-              />
+              <div key={idx} className="flex items-center gap-1">
+                <input
+                  value={t}
+                  onChange={e => renameTeam(idx, e.target.value)}
+                  className="flex-1 min-w-0 border rounded-md px-2 py-1.5 text-sm"
+                  style={{ borderColor: PALETTE.creamDark }}
+                />
+                {division.fixtures.length > 0 && (
+                  <button
+                    onClick={() => setWithdrawIdx(idx)}
+                    title={`Withdraw ${t} from ${division.name}`}
+                    className="p-1.5 rounded-md shrink-0"
+                    style={{ color: PALETTE.maroon }}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                )}
+              </div>
             ))}
           </div>
+          {withdrawIdx !== null && division.teams[withdrawIdx] !== undefined && (() => {
+            const name = division.teams[withdrawIdx];
+            const theirs = division.fixtures.filter(f => f.home === name || f.away === name);
+            const withResults = theirs.filter(isPlayed).length;
+            return (
+              <div className="rounded-md p-3 mb-3 text-sm" style={{ backgroundColor: '#FBEFE9', color: PALETTE.ink }}>
+                <p className="mb-2">
+                  <strong style={{ color: PALETTE.maroon }}>Withdraw {name}?</strong> This removes {name} from {division.name} and
+                  deletes its {theirs.length} matches{withResults ? ` (including ${withResults} with scores, which will come off the table)` : ''}.
+                  Every other match keeps its date and score. Take a backup first (Settings) if you may want to undo this.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={() => { onWithdraw(division.id, name); setWithdrawIdx(null); }}
+                    className="rounded-md px-3 py-1.5 text-sm font-semibold"
+                    style={{ backgroundColor: PALETTE.maroon, color: '#fff' }}
+                  >
+                    Yes, withdraw {name}
+                  </button>
+                  <button onClick={() => setWithdrawIdx(null)} className="rounded-md px-3 py-1.5 text-sm font-semibold border bg-white" style={{ borderColor: PALETTE.creamDark }}>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+          {(division.withdrawn || []).length > 0 && (
+            <p className="text-xs text-gray-600 mb-3">Withdrawn this season: {division.withdrawn.join(', ')}</p>
+          )}
           <div className="flex items-center gap-3">
             <button
               onClick={() => onGenerate(division.id)}
@@ -1526,11 +1570,30 @@ function AdminPage({ data, setData, auth, setAuth, onExit, updateFixture, onRest
     }));
   };
 
+  // A team pulls out: remove it and only its own matches; every other match is left exactly as it is.
+  const withdrawTeam = (id, name) => {
+    setData(d => ({
+      ...d,
+      divisions: d.divisions.map(x => {
+        if (x.id !== id) return x;
+        const teams = x.teams.filter(t => t !== name);
+        return {
+          ...x,
+          teams,
+          size: teams.length,
+          fixtures: x.fixtures.filter(f => f.home !== name && f.away !== name),
+          withdrawn: [...(x.withdrawn || []), name],
+        };
+      }),
+    }));
+    flash(`${name} withdrawn — its matches have been removed`);
+  };
+
   const generateForDivision = (id) => {
     const div = data.divisions.find(x => x.id === id);
     if (div.fixtures.length > 0 && !window.confirm('This will erase existing dates and scores for this division. Continue?')) return;
     const fixtures = generateFixtures(div.teams);
-    setData(d => ({ ...d, divisions: d.divisions.map(x => x.id === id ? { ...x, fixtures } : x) }));
+    setData(d => ({ ...d, divisions: d.divisions.map(x => x.id === id ? { ...x, fixtures, withdrawn: [] } : x) }));
     flash('Fixtures generated');
   };
 
@@ -1559,7 +1622,7 @@ function AdminPage({ data, setData, auth, setAuth, onExit, updateFixture, onRest
       ...d,
       resultsLocked: false,
       datesLocked: false,
-      divisions: d.divisions.map(div => ({ ...div, teams: defaultTeams(div.size), fixtures: [] })),
+      divisions: d.divisions.map(div => ({ ...div, teams: defaultTeams(div.size), fixtures: [], withdrawn: [] })),
     }));
     flash('League reset for the new season');
   };
@@ -1599,7 +1662,7 @@ function AdminPage({ data, setData, auth, setAuth, onExit, updateFixture, onRest
         <div>
           <p className="text-sm text-gray-600 mb-4">Set the number of teams and enter team names for each division, then generate the fixture list. You can rename a team at any time — its past results move with it.</p>
           {data.divisions.map(div => (
-            <DivisionSetup key={div.id} division={div} onChange={updateDivision} onGenerate={generateForDivision} />
+            <DivisionSetup key={div.id} division={div} onChange={updateDivision} onGenerate={generateForDivision} onWithdraw={withdrawTeam} />
           ))}
         </div>
       )}
