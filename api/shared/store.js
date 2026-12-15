@@ -136,13 +136,22 @@ async function moveOldTeamPassword(data) {
   await setPassword('team', data.teamPassword);
 }
 
-// Never send or keep the old plain-text team password.
-function clean(data) {
+// Never keep the old plain-text team password.
+function withoutPassword(data) {
   if (!data || typeof data !== 'object') return data;
   const { teamPassword, ...rest } = data;
   return rest;
 }
 
+// What may be sent to a browser: no password, and no contacts. (The old contacts
+// list stored with the league has people's phone numbers and emails, and anyone can
+// read the league. The app no longer uses it: contacts are on the website.)
+function clean(data) {
+  if (!data || typeof data !== 'object') return data;
+  const { contacts, ...rest } = withoutPassword(data);
+  return rest;
+}
+
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-module.exports = { container, readDoc, writeDoc, forceWriteDoc, readText, writeText, setPassword, verifyAuth, moveOldTeamPassword, clean, wait };
+module.exports = { container, readDoc, writeDoc, forceWriteDoc, readText, writeText, setPassword, verifyAuth, moveOldTeamPassword, withoutPassword, clean, wait };

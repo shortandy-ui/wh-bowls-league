@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { container, readDoc, forceWriteDoc, verifyAuth, moveOldTeamPassword, clean, wait } = require('../shared/store');
+const { container, readDoc, forceWriteDoc, verifyAuth, moveOldTeamPassword, withoutPassword, clean, wait } = require('../shared/store');
 
 // Backups are copies of the league kept in backups/ (only the newest KEEP are kept).
 // POST /api/backup
@@ -40,7 +40,7 @@ module.exports = async function (context, req) {
       if (!data) return (context.res = json(200, { ok: true, skipped: 'nothing to back up yet' }));
       const stamp = new Date().toISOString().replace(/[:.]/g, '-');
       const kind = isAdmin ? 'manual' : 'weekly';
-      const body = JSON.stringify(clean(data));
+      const body = JSON.stringify(withoutPassword(data));
       await c.getBlockBlobClient(`backups/backup-${stamp}-${kind}.json`).upload(body, Buffer.byteLength(body));
       const all = await listBackups(c);
       for (const old of all.slice(KEEP)) await c.getBlockBlobClient(old.name).deleteIfExists();
@@ -68,7 +68,7 @@ module.exports = async function (context, req) {
       }
       const data = JSON.parse(text);
       await moveOldTeamPassword(data);
-      const version = await forceWriteDoc(clean(data));
+      const version = await forceWriteDoc(withoutPassword(data));
       return (context.res = json(200, { ok: true, data: clean(data), version }));
     }
 

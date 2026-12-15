@@ -88,7 +88,9 @@ module.exports = async function (context, req) {
       return (context.res = json(423, { error: 'Results are locked.' }));
     }
 
-    const version = await writeDoc(next, current.version);
+    // Browsers never see the old stored contacts, so carry them over rather than lose them.
+    const stored = current.data && current.data.contacts ? { ...next, contacts: current.data.contacts } : next;
+    const version = await writeDoc(stored, current.version);
     if (!version) {
       const fresh = await readDoc();
       return (context.res = json(409, { error: 'changed', data: clean(fresh.data), version: fresh.version }));
