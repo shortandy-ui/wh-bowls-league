@@ -1,4 +1,4 @@
-const { readDoc, writeDoc, verifyAuth, moveOldTeamPassword, clean, wait } = require('../shared/store');
+const { readDoc, writeDoc, verifyAuth, moveOldTeamPassword, deleteOldContacts, clean, wait } = require('../shared/store');
 
 const json = (status, body) => ({
   status,
@@ -54,8 +54,15 @@ function onlyResultsChanged(before, after) {
 module.exports = async function (context, req) {
   try {
     if (req.method === 'GET') {
-      const { data, version } = await readDoc();
+      const doc = await readDoc();
+      const { data } = doc;
+      let { version } = doc;
       await moveOldTeamPassword(data);
+      try {
+        version = await deleteOldContacts(data, version);
+      } catch (err) {
+        context.log.error(err); // the league still loads; the next visit tries again
+      }
       return (context.res = json(200, { data: clean(data), version }));
     }
 
@@ -88,9 +95,7 @@ module.exports = async function (context, req) {
       return (context.res = json(423, { error: 'Results are locked.' }));
     }
 
-    // Browsers never see the old stored contacts, so carry them over rather than lose them.
-    const stored = current.data && current.data.contacts ? { ...next, contacts: current.data.contacts } : next;
-    const version = await writeDoc(stored, current.version);
+    const version = await writeDoc(next, current.version);
     if (!version) {
       const fresh = await readDoc();
       return (context.res = json(409, { error: 'changed', data: clean(fresh.data), version: fresh.version }));

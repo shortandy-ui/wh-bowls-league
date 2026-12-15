@@ -136,22 +136,32 @@ async function moveOldTeamPassword(data) {
   await setPassword('team', data.teamPassword);
 }
 
-// Never keep the old plain-text team password.
-function withoutPassword(data) {
+// Never send or keep the old plain-text team password, or the old contacts list
+// (people's phone numbers and emails). Contacts are only kept on the website.
+function clean(data) {
   if (!data || typeof data !== 'object') return data;
-  const { teamPassword, ...rest } = data;
+  const { teamPassword, contacts, ...rest } = data;
   return rest;
 }
 
-// What may be sent to a browser: no password, and no contacts. (The old contacts
-// list stored with the league has people's phone numbers and emails, and anyone can
-// read the league. The app no longer uses it: contacts are on the website.)
-function clean(data) {
-  if (!data || typeof data !== 'object') return data;
-  const { contacts, ...rest } = withoutPassword(data);
-  return rest;
+// The league used to keep a contacts list. If one is still stored, delete it for
+// good: from every backup first, then from the league itself (so if anything goes
+// wrong part-way, the next visit tries again). Everything else is left as it was.
+// → the league's version afterwards
+async function deleteOldContacts(data, version) {
+  if (!data || !('contacts' in data)) return version;
+  await moveOldTeamPassword(data);
+  const c = await container();
+  for await (const item of c.listBlobsFlat({ prefix: 'backups/' })) {
+    const backup = JSON.parse(await readText(item.name));
+    if (backup && 'contacts' in backup) {
+      const { contacts, ...rest } = backup;
+      await writeText(item.name, JSON.stringify(rest));
+    }
+  }
+  return (await writeDoc(clean(data), version)) || version;
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-module.exports = { container, readDoc, writeDoc, forceWriteDoc, readText, writeText, setPassword, verifyAuth, moveOldTeamPassword, withoutPassword, clean, wait };
+module.exports = { container, readDoc, writeDoc, forceWriteDoc, readText, writeText, setPassword, verifyAuth, moveOldTeamPassword, deleteOldContacts, clean, wait };
